@@ -1,3 +1,19 @@
+# Next-generation voice (HA 2026.12 Voice support)
+# ------------------------------------------------
+# These three core components are pinned from esphome/esphome until ESPHome
+# 2026.12.0 ships wake-word audio (esphome/esphome#21885). Required for the
+# voice_assistant.wake_word_audio block declared below; on an ESPHome release
+# that already carries it (>= 2026.12.0) delete this whole block.
+external_components:
+  - source:
+      type: git
+      url: https://github.com/esphome/esphome
+      ref: 92723c905c72b39a60a56bfc3f110284f0a72e6c
+    components:
+      - api
+      - micro_wake_word
+      - voice_assistant
+
 globals:
   - id: init_in_progress
     type: bool
@@ -741,6 +757,12 @@ voice_assistant:
   media_player: external_media_player
   micro_wake_word: mww
   use_wake_word: false
+  # Next-generation voice (HA 2026.12 Voice support): keep the audio from just
+  # before each detection so the Voice Support app can verify the wake word and
+  # detect the end of the command server-side. ~80 KB, needs PSRAM.
+  wake_word_audio:
+    buffer_duration: 1500ms
+    timeout: 2s
   noise_suppression_level: 0
   auto_gain: 0 dbfs
   volume_multiplier: 1
