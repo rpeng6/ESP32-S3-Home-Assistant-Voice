@@ -1,0 +1,268 @@
+# Slim core: voice assistant + two clock faces + screen brightness.
+# Removed from the xiaozhi core: touch screen, presence sensors, timers,
+# weather, screensaver, wake/startup sounds, text display, extra pages.
+
+ota:
+  - platform: esphome
+    id: ota_esphome
+
+logger:
+  level: WARN
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    # fallback hotspot password - put your own in secrets.yaml
+    password: !secret wifi_ap_password
+  on_connect:
+    - component.update: main_display
+
+captive_portal:
+
+http_request:
+
+globals:
+  - id: shown_temp_c
+    type: int
+    restore_value: no
+    initial_value: '-999'
+
+time:
+  - platform: homeassistant
+    id: homeassistant_time
+    # Explicit: ESPHome's timezone is auto-detected from the BUILD container, and a
+    # plain `docker run` has no /etc/localtime -> UTC -> the clock face shows UTC.
+    timezone: Asia/Shanghai
+    on_time:
+      - seconds: 0
+        then:
+          - component.update: main_display
+
+api:
+
+esphome:
+  on_boot:
+    - priority: 600
+      then:
+        - script.execute: show_clock_page
+    # MWW persists each model's enabled flag in flash (default: only the first model).
+    # The old xiaozhi UI left okay_nabu disabled -> force both on at every boot.
+    - priority: -100
+      then:
+        - micro_wake_word.enable_model: okay_nabu
+        - micro_wake_word.enable_model: hey_jarvis
+
+# --- Clock appearance ---------------------------------------------------------
+switch:
+  - platform: template
+    id: show_battery_status
+    name: Show Battery Status
+    icon: "mdi:card-text-outline"
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    on_turn_on:
+      - component.update: main_display
+    on_turn_off:
+      - component.update: main_display
+
+  - platform: template
+    id: clock_24h
+    name: "Clock 24h Format"
+    icon: "mdi:clock-time-four-outline"
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    on_turn_on:
+      - component.update: main_display
+    on_turn_off:
+      - component.update: main_display
+
+  - platform: template
+    id: clock_show_time
+    name: "Clock Show Time"
+    icon: "mdi:clock-digital"
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    on_turn_on:
+      - component.update: main_display
+    on_turn_off:
+      - component.update: main_display
+
+  - platform: template
+    id: clock_show_seconds
+    name: "Clock Show Seconds"
+    icon: "mdi:timer-outline"
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    on_turn_on:
+      - component.update: main_display
+    on_turn_off:
+      - component.update: main_display
+
+  - platform: template
+    id: clock_show_date
+    name: "Clock Show Date"
+    icon: "mdi:calendar"
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    on_turn_on:
+      - component.update: main_display
+    on_turn_off:
+      - component.update: main_display
+
+
+# --- Clock face selection -----------------------------------------------------
+select:
+  - platform: template
+    entity_category: config
+    name: "Clock Style"
+    id: clock_style
+    icon: "mdi:clock-digital"
+    optimistic: true
+    restore_value: true
+    options:
+      - Day
+      - Night
+    initial_option: Night
+    on_value:
+      - script.execute: show_clock_page
+
+# --- Battery percentage (for the clock widget) --------------------------------
+sensor:
+  - platform: template
+    id: battery_percentage
+    name: "Battery Percentage"
+    update_interval: never
+    unit_of_measurement: "%"
+    accuracy_decimals: 0
+    icon: mdi:battery-medium
+    filters:
+      - calibrate_linear:
+          method: exact
+          datapoints:
+            - 2.80 -> 0.0
+            - 3.10 -> 10.0
+            - 3.30 -> 20.0
+            - 3.45 -> 30.0
+            - 3.60 -> 40.0
+            - 3.70 -> 50.0
+            - 3.75 -> 60.0
+            - 3.80 -> 70.0
+            - 3.90 -> 80.0
+            - 4.00 -> 90.0
+            - 4.20 -> 100.0
+      - lambda: |-
+          if (x > 100) return 100;
+          if (x < 0) return 0;
+          return x;
+    on_value:
+      then:
+        - if:
+            condition:
+              switch.is_on: show_battery_status
+            then:
+              - component.update: main_display
+
+  - platform: homeassistant
+    id: bedroom_temperature
+    # set to your own room temperature sensor
+    entity_id: sensor.bedroom_temperature
+    on_value:
+      # A full 640x172 repaint costs ~180 ms. Only repaint when the DISPLAYED
+      # (whole-degree) value actually changes, and never while a voice session is
+      # active - the tmp sensor changes by 0.01C constantly and used to stall
+      # responses mid-conversation.
+      - if:
+          condition:
+            lambda: |-
+              int t = lroundf(x);
+              if (t == id(shown_temp_c)) return false;
+              id(shown_temp_c) = t;
+              return !id(va).is_running();
+          then:
+            - component.update: main_display
+
+# --- Fonts / images / colours (only what the two clock faces use) --------------
+font:
+  # Share Tech Mono - labels and the temperature readout (digits are drawn as
+  # real 7-segment bars in the page lambda, no font needed for them).
+  - file:
+      type: gfonts
+      family: Share Tech Mono
+      weight: 400
+    id: font_small
+    size: 15
+    glyphsets:
+      - ${font_glyphsets}
+    glyphs:
+      - "°"
+  - file:
+      type: gfonts
+      family: Share Tech Mono
+      weight: 400
+    id: font_label
+    size: 20
+    glyphsets:
+      - ${font_glyphsets}
+    glyphs:
+      - "°"
+  - file:
+      type: gfonts
+      family: Share Tech Mono
+      weight: 400
+    id: font_temp
+    size: 46
+    glyphsets:
+      - ${font_glyphsets}
+    glyphs:
+      - "°"
+
+image:
+  - file: slim/nebula_day.png
+    id: day_bg
+    type: RGB565
+
+# --- Clock page switching ------------------------------------------------------
+script:
+  - id: show_clock_page
+    then:
+      - component.update: main_display
+
+# --- Redraw rate --------------------------------------------------------------
+interval:
+  - interval: 1s
+    then:
+      - if:
+          condition:
+            lambda: return id(clock_show_seconds).state;
+          then:
+            - component.update: main_display
+
+# --- Voice assistant (next-generation voice) -----------------------------------
+voice_assistant:
+  id: va
+  microphone: box_mic
+  media_player: external_media_player
+  micro_wake_word: mww
+  use_wake_word: false
+  # original bedroom tuning (restored; slim should remove features, not retune audio)
+  noise_suppression_level: 2
+  auto_gain: 31dBFS
+  volume_multiplier: 2.0
+  wake_word_audio:
+    buffer_duration: 1500ms
+    timeout: 2s
+  on_client_connected:
+    - micro_wake_word.start
+  # (no on_client_disconnected stop: with the multi-client API a reconnect stop/start
+  #  race leaves micro_wake_word STOPPED)
+  # (wake engine is restarted by the media_player on_idle trigger - VA on_idle only
+  #  fires in continuous-conversation mode, not at normal end)
+  on_error:
+    - delay: 1s
+    - micro_wake_word.start

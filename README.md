@@ -19,6 +19,7 @@ packages:
 | `examples/device-template.yaml` | Copy this to start a new satellite. |
 | `dynamic-volume.yaml` | Optional dynamic volume package. |
 | `home-assistant-voice.yaml` | Alternate/upstream-referenced config. |
+| `bedroom-va-waveshare-349/` | Self-contained Bedroom VA config for the Waveshare ESP32-S3-Touch-LCD-3.49 board (Day/Night clock faces, next-generation voice). |
 
 ## Tuning applied (measured on real hardware)
 

@@ -1,0 +1,78 @@
+# Bedroom VA — Waveshare ESP32-S3-Touch-LCD-3.49
+
+Slim ESPHome voice satellite for the **Waveshare ESP32-S3-Touch-LCD-3.49-EN**
+(SKU 32374 — Case A desktop stand, no battery): ESP32-S3R8 (16 MB flash, 8 MB PSRAM),
+3.49″ 172×640 IPS capacitive touch, ES7210 mic ADC + ES8311 DAC on one I2S bus,
+dual-microphone array.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `bedroom-va.yaml` | Device config: esp32/psram, packages include, `micro_wake_word` models, next-generation-voice pin |
+| `slim/core.yaml` | Core: wifi/ota/api, clock switches + `Clock Style` select, fonts, background image, `voice_assistant` |
+| `slim/hw.yaml` | Hardware: mipi_spi display, I2S audio (full duplex), speaker mixer/resamplers, `media_player`, battery ADC |
+| `slim/pages.yaml` | Clock face page (Day / Night 7-segment + nebula themes) |
+| `slim/nebula_day.png` | Day-theme background, 640×172 RGB565 |
+
+## Secrets
+
+Create a `secrets.yaml` beside `bedroom-va.yaml`:
+
+```yaml
+wifi_ssid: "your-ssid"
+wifi_password: "your-password"
+wifi_ap_password: "fallback-hotspot-password"
+```
+
+Also set the room-temperature entity in `slim/core.yaml`
+(`sensor: platform: homeassistant` → `entity_id: sensor.bedroom_temperature`)
+to your own HA temperature sensor.
+
+## What this config does
+
+- **Slim**: fork of the RealDeco `xiaozhi-esphome` config reduced to display, backlight
+  and audio. Touchscreen, presence sensors, timers, weather, screensaver and sounds removed.
+- **Next-generation voice (HA 2026.12)**: `micro_wake_word` `stop_after_detection: false`,
+  `voice_assistant.wake_word_audio` (1500 ms buffer). Pins `api` / `micro_wake_word` /
+  `voice_assistant` at ESPHome commit `92723c905c72b39a60a56bfc3f110284f0a72e6c`
+  (delete the `external_components:` block once ESPHome ≥ 2026.12.0 ships it natively).
+- **Wake words**: Okay Nabu (cutoff 0.62) and Hey Jarvis (0.85), both force-enabled at boot.
+- **Clock face**: one page, two themes via `select.clock_style`
+  (Day = nebula background + white 7-segment digits; Night = black + green 7-segment).
+  Shows time, date, weekday strip and room temperature.
+  Seconds are off by default → repaint only once a minute; the 5 s interval was dropped,
+  and the temperature repaint fires only when the whole-degree value changes and never
+  while a voice session is running.
+- **Wake engine lifecycle**: `micro_wake_word` is stopped by the media_player
+  `on_announcement`/`on_play` triggers and restarted unconditionally by its `on_idle`
+  trigger (no `on_client_disconnected` stop — that caused a reconnect race that left
+  MWW stopped).
+- **Audio**: `full_duplex: true` on the shared I2S bus (mic + speaker run together),
+  16 kHz mono speaker, `volume_max: 1.0`.
+
+## Pins (Waveshare ESP32-S3-Touch-LCD-3.49)
+
+| Function | Pin |
+|---|---|
+| I2C SCL / SDA (PCA9554, ES7210, ES8311) | GPIO48 / GPIO47 |
+| Backlight (LEDC, inverted) | GPIO8 |
+| Power hold (PCA9554 ch 6) | — |
+| Speaker enable / switch (PCA9554 ch 7) | GPIO42 |
+| I2S LRCLK / BCLK / MCLK | GPIO46 / GPIO15 / GPIO7 |
+| I2S DIN (mic) / DOUT (speaker) | GPIO6 / GPIO45 |
+| QSPI display clk / data | GPIO10 / GPIO11-14 |
+| Battery ADC | GPIO4 (no cell on the -EN model → floats) |
+
+⚠️ Waveshare discontinued the V1 board — units shipped since 2026‑06‑08 are **V2**
+(PCB silkscreen “Rev1.1”): LCD_TE ↔ LCD_RESET and LCD_BL ↔ EXIO_INT were swapped.
+The pin map above is the V1-style one used for this build.
+
+## Build
+
+ESPHome 2026.11.3 (tested on this device). From this folder:
+
+```bash
+esphome config bedroom-va.yaml
+esphome compile bedroom-va.yaml
+```

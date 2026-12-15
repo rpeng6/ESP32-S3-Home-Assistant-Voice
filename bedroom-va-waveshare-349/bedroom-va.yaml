@@ -1,0 +1,73 @@
+substitutions:
+  # ESPHome node name - change to something unique for your network
+  name: bedroom-va
+  friendly_name: Bedroom VA
+
+  imagewidth: "640"
+  imageheight: "172"
+  screenwidth: "640"
+  screenheight: "172"
+  rotate_display: "90"
+
+
+  font_glyphsets: "GF_Latin_Core"
+  font_family: Figtree
+
+esp32:
+  board: esp32-s3-devkitc-1
+  flash_size: 16MB
+  cpu_frequency: 240MHz
+  framework:
+    type: esp-idf
+    sdkconfig_options:
+      CONFIG_ESP32S3_DEFAULT_CPU_FREQ_240: "y"
+      CONFIG_ESP32S3_DATA_CACHE_64KB: "y"
+      CONFIG_ESP32S3_DATA_CACHE_LINE_64B: "y"
+
+psram:
+  mode: octal
+  speed: 80MHz
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  min_version: 2026.7.0
+  name_add_mac_suffix: false
+
+packages:
+  core: !include slim/core.yaml
+  hw: !include slim/hw.yaml
+
+# --- Next-generation voice: wake-word audio verification (HA 2026.12) ---------
+# Pins api / micro_wake_word / voice_assistant from esphome core until
+# ESPHome 2026.12.0 ships wake-word audio (esphome/esphome#21885).
+external_components:
+  - source:
+      type: git
+      url: https://github.com/esphome/esphome
+      ref: 92723c905c72b39a60a56bfc3f110284f0a72e6c
+    components:
+      - api
+      - micro_wake_word
+      - voice_assistant
+
+micro_wake_word:
+  id: mww
+  microphone:
+    microphone: box_mic
+    channels: 0
+    gain_factor: 4
+  # MUST be false for wake_word_audio: with the default (true) micro_wake_word
+  # stops the mic on detection and the pre-wake buffer is gone before
+  # voice_assistant.start can grab it -> HA logs "not checked (no wake word audio)".
+  stop_after_detection: false
+  models:
+    - model: okay_nabu
+      id: okay_nabu
+      probability_cutoff: 0.62
+    - model: hey_jarvis
+      id: hey_jarvis
+      probability_cutoff: 0.85
+  on_wake_word_detected:
+    - voice_assistant.start:
+        wake_word: !lambda return wake_word;

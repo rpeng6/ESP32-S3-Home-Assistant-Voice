@@ -1,0 +1,112 @@
+  # Single clock face. Two themes selected by select.clock_style:
+  #   Night - black background, green 7-segment LED look (sleep mode)
+  #   Day   - nebula photo background, white 7-segment digits
+  - id: clock_face
+    lambda: |-
+      const bool day = id(clock_style).current_option() == "Day";
+
+      const Color FG    = day ? Color(255, 255, 255) : Color(0, 255, 110);
+      const Color LABEL = day ? Color(190, 222, 255) : Color(150, 255, 196);
+      const Color DIM   = day ? Color(140, 180, 230) : Color(0, 100, 52);
+      const Color GHOST = Color(0, 50, 26);
+
+      if (day) {
+        it.image(0, 0, id(day_bg));
+      } else {
+        it.fill(Color(0, 0, 0));
+      }
+
+      auto now = id(homeassistant_time).now();
+      if (!now.is_valid()) {
+        return;
+      }
+
+      // 7-segment bit masks: a=0x01 b=0x02 c=0x04 d=0x08 e=0x10 f=0x20 g=0x40
+      static const uint8_t DIGIT[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66,
+                                        0x6D, 0x7D, 0x07, 0x7F, 0x6F};
+      const int DW = 54, DH = 104, DT = 12, DGAP = 8, TOP = 6;
+      int cur = 16;
+
+      auto draw_digit = [&](int x, uint8_t d) {
+        auto seg = [&](int sx, int sy, int sw, int sh, uint8_t bit) {
+          if (d & bit) {
+            it.filled_rectangle(sx, sy, sw, sh, FG);
+          } else if (!day) {
+            it.filled_rectangle(sx, sy, sw, sh, GHOST);
+          }
+        };
+        const int hw = DW - 2 * DT - 4;
+        const int half = DH / 2;
+        seg(x + DT + 2, TOP, hw, DT, 0x01);                        // a
+        seg(x + DT + 2, TOP + half - DT / 2, hw, DT, 0x40);        // g
+        seg(x + DT + 2, TOP + DH - DT, hw, DT, 0x08);              // d
+        seg(x, TOP + DT + 2, DT, half - DT - 4, 0x20);             // f
+        seg(x + DW - DT, TOP + DT + 2, DT, half - DT - 4, 0x02);   // b
+        seg(x, TOP + half + 2, DT, half - DT - 4, 0x10);           // e
+        seg(x + DW - DT, TOP + half + 2, DT, half - DT - 4, 0x04); // c
+      };
+      auto put = [&](int d) {
+        draw_digit(cur, DIGIT[d]);
+        cur += DW + DGAP;
+      };
+      auto colon = [&]() {
+        int cx = cur + 14;
+        it.filled_circle(cx, TOP + (int) (DH * 0.33f), 6, FG);
+        it.filled_circle(cx, TOP + (int) (DH * 0.67f), 6, FG);
+        cur += 28;
+      };
+
+      if (id(clock_show_time).state) {
+        int hr = now.hour;
+        if (!id(clock_24h).state) {
+          hr %= 12;
+          if (hr == 0)
+            hr = 12;
+        }
+        put(hr / 10);
+        put(hr % 10);
+        colon();
+        put(now.minute / 10);
+        put(now.minute % 10);
+        if (id(clock_show_seconds).state) {
+          colon();
+          put(now.second / 10);
+          put(now.second % 10);
+        }
+        if (!id(clock_24h).state) {
+          it.printf(cur + 6, TOP + DH - 26, id(font_small), FG,
+                    TextAlign::TOP_LEFT, "%s", now.hour < 12 ? "AM" : "PM");
+        }
+      }
+
+      // right block: TEMP label, value, date, battery
+      it.printf(452, 8, id(font_small), LABEL, TextAlign::TOP_LEFT, "TEMP");
+      float temp = id(bedroom_temperature).state;
+      if (std::isnan(temp)) {
+        it.printf(452, 24, id(font_temp), FG, TextAlign::TOP_LEFT, "--");
+      } else {
+        it.printf(452, 24, id(font_temp), FG, TextAlign::TOP_LEFT, "%.0f°C", temp);
+      }
+      if (id(clock_show_date).state) {
+        it.printf(452, 84, id(font_label), LABEL, TextAlign::TOP_LEFT,
+                  "%02u/%02u/%04u", now.day_of_month, now.month, now.year);
+      }
+      if (id(show_battery_status).state) {
+        float bat = id(battery_percentage).state;
+        if (!std::isnan(bat)) {
+          it.printf(452, 112, id(font_small), LABEL, TextAlign::TOP_LEFT,
+                    "BAT %.0f%%", bat);
+        }
+      }
+
+      // weekday strip
+      static const char *DAYS[7] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
+      static const int DX[7] = {18, 68, 118, 168, 218, 268, 318};
+      for (int i = 0; i < 7; i++) {
+        bool act = (i == (int) now.day_of_week - 1);
+        it.printf(DX[i], 128, id(font_label), act ? FG : DIM, TextAlign::TOP_LEFT,
+                  "%s", DAYS[i]);
+        if (act) {
+          it.filled_rectangle(DX[i], 153, 32, 4, FG);
+        }
+      }
