@@ -14,6 +14,16 @@ dual-microphone array.
 | `slim/hw.yaml` | Hardware: mipi_spi display, I2S audio (full duplex), speaker mixer/resamplers, `media_player`, battery ADC |
 | `slim/pages.yaml` | Clock face page (Day / Night 7-segment + nebula themes) |
 | `slim/nebula_day.png` | Day-theme background, 640×172 RGB565 |
+| `images/clock-day.png`, `images/clock-night.png` | Renders of the two clock-face themes (640×172, panel-native) |
+
+## Clock face
+
+| Day | Night |
+|---|---|
+| ![Day clock face](images/clock-day.png) | ![Night clock face](images/clock-night.png) |
+
+Renders at the panel's native 640×172. They show the seconds field for illustration —
+`Clock Show Seconds` is **off** by default on the device (minute repaint only).
 
 ## Secrets
 
