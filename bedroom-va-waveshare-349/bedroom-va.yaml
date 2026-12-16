@@ -12,6 +12,8 @@ substitutions:
 
   font_glyphsets: "GF_Latin_Core"
   font_family: Figtree
+  # HA weather entity supplying the outdoor temperature + condition (rain) state
+  weather_entity: "weather.your_weather_entity"
 
 esp32:
   board: esp32-s3-devkitc-1

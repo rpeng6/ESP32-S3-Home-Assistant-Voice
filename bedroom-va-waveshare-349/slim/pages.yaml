@@ -1,6 +1,7 @@
   # Single clock face. Two themes selected by select.clock_style:
   #   Night - black background, green 7-segment LED look (sleep mode)
   #   Day   - nebula photo background, white 7-segment digits
+  # Layout:  [ROOM temp]   [ 13:25 ]   [ OUT temp ]   weekday strip + date
   - id: clock_face
     lambda: |-
       const bool day = id(clock_style).current_option() == "Day";
@@ -24,8 +25,8 @@
       // 7-segment bit masks: a=0x01 b=0x02 c=0x04 d=0x08 e=0x10 f=0x20 g=0x40
       static const uint8_t DIGIT[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66,
                                         0x6D, 0x7D, 0x07, 0x7F, 0x6F};
-      const int DW = 54, DH = 104, DT = 12, DGAP = 8, TOP = 6;
-      int cur = 16;
+      const int DW = 60, DH = 112, DT = 13, DGAP = 8, TOP = 4;
+      int cur = 174;   // centered: 4 digits (4x60) + gaps + colon = 292 px
 
       auto draw_digit = [&](int x, uint8_t d) {
         auto seg = [&](int sx, int sy, int sw, int sh, uint8_t bit) {
@@ -79,29 +80,35 @@
         }
       }
 
-      // right block: TEMP label, value, date, battery
-      it.printf(452, 8, id(font_small), LABEL, TextAlign::TOP_LEFT, "TEMP");
+      // left block: room (bedroom) temperature
+      it.printf(14, 26, id(font_small), LABEL, TextAlign::TOP_LEFT, "ROOM");
       float temp = id(bedroom_temperature).state;
       if (std::isnan(temp)) {
-        it.printf(452, 24, id(font_temp), FG, TextAlign::TOP_LEFT, "--");
+        it.printf(14, 44, id(font_side), FG, TextAlign::TOP_LEFT, "--");
       } else {
-        it.printf(452, 24, id(font_temp), FG, TextAlign::TOP_LEFT, "%.0f°C", temp);
-      }
-      if (id(clock_show_date).state) {
-        it.printf(452, 84, id(font_label), LABEL, TextAlign::TOP_LEFT,
-                  "%02u/%02u/%04u", now.day_of_month, now.month, now.year);
-      }
-      if (id(show_battery_status).state) {
-        float bat = id(battery_percentage).state;
-        if (!std::isnan(bat)) {
-          it.printf(452, 112, id(font_small), LABEL, TextAlign::TOP_LEFT,
-                    "BAT %.0f%%", bat);
-        }
+        it.printf(14, 44, id(font_side), FG, TextAlign::TOP_LEFT, "%.0f°C", temp);
       }
 
-      // weekday strip
+      // right block: outside temperature, rain state, date
+      it.printf(478, 26, id(font_small), LABEL, TextAlign::TOP_LEFT, "OUT");
+      float otemp = id(outdoor_temperature).state;
+      if (std::isnan(otemp)) {
+        it.printf(478, 44, id(font_side), FG, TextAlign::TOP_LEFT, "--");
+      } else {
+        it.printf(478, 44, id(font_side), FG, TextAlign::TOP_LEFT, "%.0f°C", otemp);
+      }
+      std::string wc = id(weather_condition).state;
+      if (wc.find("rain") != std::string::npos || wc == "hail") {
+        it.printf(478, 92, id(font_label), FG, TextAlign::TOP_LEFT, "RAIN");
+      }
+      if (id(clock_show_date).state) {
+        it.printf(478, 120, id(font_label), LABEL, TextAlign::TOP_LEFT,
+                  "%02u/%02u/%04u", now.day_of_month, now.month, now.year);
+      }
+
+      // weekday strip (centered under the clock)
       static const char *DAYS[7] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
-      static const int DX[7] = {18, 68, 118, 168, 218, 268, 318};
+      static const int DX[7] = {172, 216, 260, 304, 348, 392, 436};
       for (int i = 0; i < 7; i++) {
         bool act = (i == (int) now.day_of_week - 1);
         it.printf(DX[i], 128, id(font_label), act ? FG : DIM, TextAlign::TOP_LEFT,

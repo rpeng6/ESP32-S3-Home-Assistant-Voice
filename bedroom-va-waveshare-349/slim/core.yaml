@@ -27,6 +27,10 @@ globals:
     type: int
     restore_value: no
     initial_value: '-999'
+  - id: shown_out_temp_c
+    type: int
+    restore_value: no
+    initial_value: '-999'
 
 time:
   - platform: homeassistant
@@ -55,18 +59,6 @@ esphome:
 
 # --- Clock appearance ---------------------------------------------------------
 switch:
-  - platform: template
-    id: show_battery_status
-    name: Show Battery Status
-    icon: "mdi:card-text-outline"
-    entity_category: config
-    optimistic: true
-    restore_mode: RESTORE_DEFAULT_ON
-    on_turn_on:
-      - component.update: main_display
-    on_turn_off:
-      - component.update: main_display
-
   - platform: template
     id: clock_24h
     name: "Clock 24h Format"
@@ -132,42 +124,7 @@ select:
     on_value:
       - script.execute: show_clock_page
 
-# --- Battery percentage (for the clock widget) --------------------------------
 sensor:
-  - platform: template
-    id: battery_percentage
-    name: "Battery Percentage"
-    update_interval: never
-    unit_of_measurement: "%"
-    accuracy_decimals: 0
-    icon: mdi:battery-medium
-    filters:
-      - calibrate_linear:
-          method: exact
-          datapoints:
-            - 2.80 -> 0.0
-            - 3.10 -> 10.0
-            - 3.30 -> 20.0
-            - 3.45 -> 30.0
-            - 3.60 -> 40.0
-            - 3.70 -> 50.0
-            - 3.75 -> 60.0
-            - 3.80 -> 70.0
-            - 3.90 -> 80.0
-            - 4.00 -> 90.0
-            - 4.20 -> 100.0
-      - lambda: |-
-          if (x > 100) return 100;
-          if (x < 0) return 0;
-          return x;
-    on_value:
-      then:
-        - if:
-            condition:
-              switch.is_on: show_battery_status
-            then:
-              - component.update: main_display
-
   - platform: homeassistant
     id: bedroom_temperature
     # set to your own room temperature sensor
@@ -184,6 +141,36 @@ sensor:
               if (t == id(shown_temp_c)) return false;
               id(shown_temp_c) = t;
               return !id(va).is_running();
+          then:
+            - component.update: main_display
+
+  - platform: homeassistant
+    id: outdoor_temperature
+    entity_id: ${weather_entity}
+    attribute: temperature
+    internal: true
+    on_value:
+      # Same repaint throttle as the room sensor (whole-degree change only, never
+      # while a voice session is active).
+      - if:
+          condition:
+            lambda: |-
+              int t = lroundf(x);
+              if (t == id(shown_out_temp_c)) return false;
+              id(shown_out_temp_c) = t;
+              return !id(va).is_running();
+          then:
+            - component.update: main_display
+
+text_sensor:
+  - platform: homeassistant
+    id: weather_condition
+    entity_id: ${weather_entity}
+    internal: true
+    on_value:
+      - if:
+          condition:
+            lambda: return !id(va).is_running();
           then:
             - component.update: main_display
 
@@ -215,8 +202,8 @@ font:
       type: gfonts
       family: Share Tech Mono
       weight: 400
-    id: font_temp
-    size: 46
+    id: font_side
+    size: 36
     glyphsets:
       - ${font_glyphsets}
     glyphs:
