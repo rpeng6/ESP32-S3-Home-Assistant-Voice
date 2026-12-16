@@ -11,8 +11,8 @@ dual-microphone array.
 |---|---|
 | `bedroom-va.yaml` | Device config: esp32/psram, packages include, `micro_wake_word` models, next-generation-voice pin |
 | `slim/core.yaml` | Core: wifi/ota/api, clock switches + `Clock Style` select, fonts, background image, `voice_assistant` |
-| `slim/hw.yaml` | Hardware: mipi_spi display, I2S audio (full duplex), speaker mixer/resamplers, `media_player` |
-| `slim/pages.yaml` | Clock face page (Day / Night 7-segment + nebula themes): centered time, ROOM temp left, OUT temp + RAIN right, weekday strip + date on the bottom line |
+| `slim/hw.yaml` | Hardware: mipi_spi display, I2S audio (full duplex), speaker mixer/resamplers, `media_player`, battery ADC |
+| `slim/pages.yaml` | Clock face page (Day / Night 7-segment + nebula themes) |
 | `slim/nebula_day.png` | Day-theme background, 640×172 RGB565 |
 | `images/clock-day.png`, `images/clock-night.png` | Renders of the two clock-face themes (640×172, panel-native) |
 
@@ -22,11 +22,8 @@ dual-microphone array.
 |---|---|
 | ![Day clock face](images/clock-day.png) | ![Night clock face](images/clock-night.png) |
 
-Renders at the panel's native 640×172. Layout: big 7-segment time centered, ROOM
-temperature on the left, outside temperature on the right with RAIN directly under it
-when the weather entity's condition is rainy/hail; weekday strip bottom-left with the
-date on the same line (right side). `Clock Show Seconds` is **off** by default
-(minute repaint only).
+Renders at the panel's native 640×172. They show the seconds field for illustration —
+`Clock Show Seconds` is **off** by default on the device (minute repaint only).
 
 ## Secrets
 
@@ -38,10 +35,9 @@ wifi_password: "your-password"
 wifi_ap_password: "fallback-hotspot-password"
 ```
 
-Also set in `bedroom-va.yaml` / `slim/core.yaml`:
-- `weather_entity` substitution (device YAML) → your HA `weather.*` entity; its
-  `temperature` attribute is the OUT temperature and its state drives the RAIN indicator
-- `sensor.bedroom_temperature` (`slim/core.yaml`) → your HA room temperature sensor
+Also set the room-temperature entity in `slim/core.yaml`
+(`sensor: platform: homeassistant` → `entity_id: sensor.bedroom_temperature`)
+to your own HA temperature sensor.
 
 ## What this config does
 
@@ -54,13 +50,10 @@ Also set in `bedroom-va.yaml` / `slim/core.yaml`:
 - **Wake words**: Okay Nabu (cutoff 0.62) and Hey Jarvis (0.85), both force-enabled at boot.
 - **Clock face**: one page, two themes via `select.clock_style`
   (Day = nebula background + white 7-segment digits; Night = black + green 7-segment).
-  Shows centered time, date, weekday strip, ROOM temperature (left), OUT temperature and a
-  RAIN indicator (right, from the weather entity state: any `*rain*` condition or `hail`).
+  Shows time, date, weekday strip and room temperature.
   Seconds are off by default → repaint only once a minute; the 5 s interval was dropped,
   and the temperature repaint fires only when the whole-degree value changes and never
   while a voice session is running.
-- **No battery monitor**: the -EN board ships without a cell, so the battery ADC sensor,
-  the battery percentage template and the `Show Battery Status` switch were removed.
 - **Wake engine lifecycle**: `micro_wake_word` is stopped by the media_player
   `on_announcement`/`on_play` triggers and restarted unconditionally by its `on_idle`
   trigger (no `on_client_disconnected` stop — that caused a reconnect race that left
@@ -79,7 +72,7 @@ Also set in `bedroom-va.yaml` / `slim/core.yaml`:
 | I2S LRCLK / BCLK / MCLK | GPIO46 / GPIO15 / GPIO7 |
 | I2S DIN (mic) / DOUT (speaker) | GPIO6 / GPIO45 |
 | QSPI display clk / data | GPIO10 / GPIO11-14 |
-| Battery ADC | GPIO4 — not used (no cell on the -EN model) |
+| Battery ADC | GPIO4 (no cell on the -EN model → floats) |
 
 ⚠️ Waveshare discontinued the V1 board — units shipped since 2026‑06‑08 are **V2**
 (PCB silkscreen “Rev1.1”): LCD_TE ↔ LCD_RESET and LCD_BL ↔ EXIO_INT were swapped.
