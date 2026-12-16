@@ -12,7 +12,7 @@ dual-microphone array.
 | `bedroom-va.yaml` | Device config: esp32/psram, packages include, `micro_wake_word` models, next-generation-voice pin |
 | `slim/core.yaml` | Core: wifi/ota/api, clock switches + `Clock Style` select, fonts, background image, `voice_assistant` |
 | `slim/hw.yaml` | Hardware: mipi_spi display, I2S audio (full duplex), speaker mixer/resamplers, `media_player` |
-| `slim/pages.yaml` | Clock face page (Day / Night 7-segment + nebula themes): centered time, ROOM temp left, OUT temp + RAIN + date right, weekday strip bottom-left |
+| `slim/pages.yaml` | Clock face page (Day / Night 7-segment + nebula themes): centered time, ROOM temp left, OUT temp + RAIN right, weekday strip + date on the bottom line |
 | `slim/nebula_day.png` | Day-theme background, 640×172 RGB565 |
 | `images/clock-day.png`, `images/clock-night.png` | Renders of the two clock-face themes (640×172, panel-native) |
 
@@ -23,9 +23,9 @@ dual-microphone array.
 | ![Day clock face](images/clock-day.png) | ![Night clock face](images/clock-night.png) |
 
 Renders at the panel's native 640×172. Layout: big 7-segment time centered, ROOM
-temperature on the left, outside temperature on the right with the date under it and a
-RAIN indicator below when the weather entity's condition is rainy/hail; weekday strip
-bottom-left (as in the original face). `Clock Show Seconds` is **off** by default
+temperature on the left, outside temperature on the right with RAIN directly under it
+when the weather entity's condition is rainy/hail; weekday strip bottom-left with the
+date on the same line (right side). `Clock Show Seconds` is **off** by default
 (minute repaint only).
 
 ## Secrets

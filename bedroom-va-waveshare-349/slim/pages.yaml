@@ -97,13 +97,14 @@
       } else {
         it.printf(478, 44, id(font_side), FG, TextAlign::TOP_LEFT, "%.0f°C", otemp);
       }
-      if (id(clock_show_date).state) {
-        it.printf(478, 90, id(font_label), LABEL, TextAlign::TOP_LEFT,
-                  "%02u/%02u/%04u", now.day_of_month, now.month, now.year);
-      }
       std::string wc = id(weather_condition).state;
       if (wc.find("rain") != std::string::npos || wc == "hail") {
-        it.printf(478, 118, id(font_label), FG, TextAlign::TOP_LEFT, "RAIN");
+        it.printf(478, 92, id(font_label), FG, TextAlign::TOP_LEFT, "RAIN");
+      }
+      // date sits on the weekday line (bottom-right)
+      if (id(clock_show_date).state) {
+        it.printf(478, 128, id(font_label), LABEL, TextAlign::TOP_LEFT,
+                  "%02u/%02u/%04u", now.day_of_month, now.month, now.year);
       }
 
       // weekday strip (bottom-left, as before)
